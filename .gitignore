@@ -1,5 +1,8 @@
 .idea
 .go-cache
+/wfdef-bench
+run-harness/
+tools/__pycache__/
 obfs4proxy/obfs4proxy
 run-local/log-*
 transports/wfgan/grpc/py/*.log

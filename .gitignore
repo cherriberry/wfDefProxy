@@ -1,4 +1,6 @@
 .idea
+.go-cache
 obfs4proxy/obfs4proxy
+run-local/log-*
 transports/wfgan/grpc/py/*.log
 transports/wfgan/grpc/py/__pycache__

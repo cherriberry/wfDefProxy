@@ -55,33 +55,31 @@ import (
 )
 
 const (
-	transportName    = "randomwt"
+	transportName = "randomwt"
 
-	nodeIDArg        = "node-id"
-	publicKeyArg     = "public-key"
-	privateKeyArg    = "private-key"
-	seedArg          = "drbg-seed"
-	certArg          = "cert"
-	nClientRealArg   = "n-client-real"
-	nServerRealArg   = "n-server-real"
-	nClientFakeArg   = "n-client-fake"
-	nServerFakeArg   = "n-server-fake"
-	pFakeArg         = "p-fake"
-
-
+	nodeIDArg      = "node-id"
+	publicKeyArg   = "public-key"
+	privateKeyArg  = "private-key"
+	seedArg        = "drbg-seed"
+	certArg        = "cert"
+	nClientRealArg = "n-client-real"
+	nServerRealArg = "n-server-real"
+	nClientFakeArg = "n-client-fake"
+	nServerFakeArg = "n-server-fake"
+	pFakeArg       = "p-fake"
 
 	seedLength             = drbg.SeedLength
 	clientHandshakeTimeout = time.Duration(60) * time.Second
 	serverHandshakeTimeout = time.Duration(30) * time.Second
 	replayTTL              = time.Duration(3) * time.Hour
 
-	maxCloseDelay      = 60
-	maxWaitingTime     = 500 * time.Millisecond
-	aliveCheckingTime  = 5 * time.Second
+	maxCloseDelay     = 60
+	maxWaitingTime    = 500 * time.Millisecond
+	aliveCheckingTime = 5 * time.Second
 
-	gRPCAddr           = "localhost:10086"
-	traceLogEnabled    = false
-	logEnabled         = true
+	gRPCAddr        = "localhost:10086"
+	traceLogEnabled = false
+	logEnabled      = true
 )
 
 type randomwtClientArgs struct {
@@ -116,7 +114,6 @@ func (t *Transport) ServerFactory(stateDir string, args *pt.Args) (base.ServerFa
 		return nil, err
 	}
 
-
 	// Store the arguments that should appear in our descriptor for the clients.
 	ptArgs := pt.Args{}
 	ptArgs.Add(certArg, st.cert.String())
@@ -125,7 +122,6 @@ func (t *Transport) ServerFactory(stateDir string, args *pt.Args) (base.ServerFa
 	ptArgs.Add(nClientFakeArg, strconv.Itoa(st.nClientFake))
 	ptArgs.Add(nServerFakeArg, strconv.Itoa(st.nServerFake))
 	ptArgs.Add(pFakeArg, strconv.FormatFloat(st.pFake, 'f', -1, 64))
-
 
 	// Initialize the replay filter.
 	filter, err := replayfilter.New(replayTTL)
@@ -151,7 +147,6 @@ type randomwtClientFactory struct {
 func (cf *randomwtClientFactory) Transport() base.Transport {
 	return cf.transport
 }
-
 
 func (cf *randomwtClientFactory) ParseArgs(args *pt.Args) (interface{}, error) {
 	var nodeID *ntor.NodeID
@@ -187,10 +182,9 @@ func (cf *randomwtClientFactory) ParseArgs(args *pt.Args) (interface{}, error) {
 		}
 	}
 
-
 	nClientReal, err := utils.ParseArgByKey(args, nClientRealArg, "int")
 	if err != nil {
-		return nil ,err
+		return nil, err
 	}
 	nServerReal, err := utils.ParseArgByKey(args, nServerRealArg, "int")
 	if err != nil {
@@ -208,7 +202,6 @@ func (cf *randomwtClientFactory) ParseArgs(args *pt.Args) (interface{}, error) {
 	if err != nil {
 		return nil, err
 	}
-
 
 	// Generate the session key pair before connectiong to hide the Elligator2
 	// rejection sampling from network observers.
@@ -243,18 +236,18 @@ type randomwtServerFactory struct {
 	transport base.Transport
 	args      *pt.Args
 
-	nodeID       *ntor.NodeID
-	identityKey  *ntor.Keypair
-	lenSeed      *drbg.Seed
+	nodeID      *ntor.NodeID
+	identityKey *ntor.Keypair
+	lenSeed     *drbg.Seed
 
-	nClientReal  int
-	nServerReal  int
-	nClientFake  int
-	nServerFake  int
-	pFake        float64
-	
+	nClientReal int
+	nServerReal int
+	nClientFake int
+	nServerFake int
+	pFake       float64
+
 	replayFilter *replayfilter.ReplayFilter
-	closeDelay int
+	closeDelay   int
 }
 
 func (sf *randomwtServerFactory) Transport() base.Transport {
@@ -284,7 +277,7 @@ func (sf *randomwtServerFactory) WrapConn(conn net.Conn) (net.Conn, error) {
 	lenDist := probdist.New(sf.lenSeed, 0, framing.MaximumSegmentLength, false)
 	logger := &traceLogger{gRPCServer: grpc.NewServer(), logOn: nil, logPath: nil}
 	// The server's initial state is intentionally set to stateStart at the very beginning to obfuscate the RTT between client and server
-	c := &randomwtConn{conn, true, lenDist,  sf.nClientReal, sf.nServerReal, sf.nClientFake, sf.nServerFake,sf.pFake, logger, stateStop, canSendChan, nil, bytes.NewBuffer(nil), bytes.NewBuffer(nil), make([]byte, consumeReadSize), nil, nil}
+	c := &randomwtConn{conn, true, lenDist, sf.nClientReal, sf.nServerReal, sf.nClientFake, sf.nServerFake, sf.pFake, logger, stateStop, canSendChan, nil, bytes.NewBuffer(nil), bytes.NewBuffer(nil), make([]byte, consumeReadSize), nil, nil}
 	log.Debugf("Server pt con status: isServer: %v, n-client-real: %d, n-server-real: %d, n-client-fake: %d, n-server-fake: %d, p-fake: %.1f", c.isServer, c.nClientReal, c.nServerReal, c.nClientFake, c.nServerFake, c.pFake)
 	startTime := time.Now()
 
@@ -300,18 +293,18 @@ func (sf *randomwtServerFactory) WrapConn(conn net.Conn) (net.Conn, error) {
 type randomwtConn struct {
 	net.Conn
 
-	isServer     bool
+	isServer bool
 
-	lenDist      *probdist.WeightedDist
-	nClientReal  int
-	nServerReal  int
-	nClientFake  int
-	nServerFake  int
-	pFake        float64
+	lenDist     *probdist.WeightedDist
+	nClientReal int
+	nServerReal int
+	nClientFake int
+	nServerFake int
+	pFake       float64
 
 	logger *traceLogger
 
-	state     uint32
+	state uint32
 
 	canSendChan          chan uint32
 	loggerChan           chan []int64
@@ -340,12 +333,12 @@ func newRandomwtClientConn(conn net.Conn, args *randomwtClientArgs) (c *randomwt
 
 	logPath := atomic.Value{}
 	logPath.Store("")
-	logOn  := atomic.Value{}
+	logOn := atomic.Value{}
 	logOn.Store(false)
 	server := grpc.NewServer()
 	logger := &traceLogger{gRPCServer: server, logOn: &logOn, logPath: &logPath}
 
-	pb.RegisterTraceLoggingServer(logger.gRPCServer, &traceLoggingServer{callBack:logger.UpdateLogInfo})
+	pb.RegisterTraceLoggingServer(logger.gRPCServer, &traceLoggingServer{callBack: logger.UpdateLogInfo})
 	// Allocate the client structure.
 	c = &randomwtConn{conn, false, lenDist, args.nClientReal, args.nServerReal, args.nClientFake, args.nServerFake, args.pFake, logger, stateStop, canSendChan, loggerChan, bytes.NewBuffer(nil), bytes.NewBuffer(nil), make([]byte, consumeReadSize), nil, nil}
 	log.Debugf("Server pt con status: isServer: %v, n-client-real: %d, n-server-real: %d, n-client-fake: %d, n-server-fake: %d, p-fake: %.1f", c.isServer, c.nClientReal, c.nServerReal, c.nClientFake, c.nServerFake, c.pFake)
@@ -368,7 +361,7 @@ func newRandomwtClientConn(conn net.Conn, args *randomwtClientArgs) (c *randomwt
 }
 
 func (conn *randomwtConn) returnRoleString() string {
-	if conn.isServer{
+	if conn.isServer {
 		return "Server"
 	} else {
 		return "Client"
@@ -533,8 +526,7 @@ func (conn *randomwtConn) ReadFrom(r io.Reader) (written int64, err error) {
 	defer close(closeChan)
 	defer conn.tearDown()
 
-
-	errChan := make(chan error, 5)  // errors from all the go routines will be sent to this channel
+	errChan := make(chan error, 5)            // errors from all the go routines will be sent to this channel
 	writeChan := make(chan PacketInfo, 65535) // all packed packets are sent through this channel
 
 	//client side launch trace logger routine
@@ -562,15 +554,15 @@ func (conn *randomwtConn) ReadFrom(r io.Reader) (written int64, err error) {
 			log.Infof("[Routine] Client traceLogger turns on.")
 			for {
 				select {
-				case _, ok := <- closeChan:
+				case _, ok := <-closeChan:
 					if !ok {
 						conn.logger.gRPCServer.Stop()
 						log.Infof("[Routine] traceLogger exits by closeChan signal.")
 						return
 					}
-				case pktinfo, ok := <- conn.loggerChan:
+				case pktinfo, ok := <-conn.loggerChan:
 					if !ok {
-						log.Debugf("[Routine] traceLogger exits: %v.")
+						log.Debugf("[Routine] traceLogger exits.")
 						return
 					}
 					_ = conn.logger.LogTrace(pktinfo[0], pktinfo[1], pktinfo[2])
@@ -582,16 +574,16 @@ func (conn *randomwtConn) ReadFrom(r io.Reader) (written int64, err error) {
 	//create a go routine to send out packets to the wire
 	go func() {
 		for {
-			select{
-			case _, ok := <- closeChan:
-				if !ok{
+			select {
+			case _, ok := <-closeChan:
+				if !ok {
 					log.Infof("[Routine] Send routine exits by closedChan.")
 					return
 				}
-			case packetInfo := <- writeChan:
+			case packetInfo := <-writeChan:
 				pktType := packetInfo.pktType
-				data    := packetInfo.data
-				padLen  := packetInfo.padLen
+				data := packetInfo.data
+				padLen := packetInfo.padLen
 				if pktType == packetTypePayload {
 					atomic.AddUint32(&realNSeg, 1)
 				}
@@ -614,7 +606,7 @@ func (conn *randomwtConn) ReadFrom(r io.Reader) (written int64, err error) {
 						conn.loggerChan <- []int64{time.Now().UnixNano(), int64(len(data)), int64(padLen)}
 					}
 				}
-				if !conn.isServer && pktType != packetTypeFakeFinish && pktType != packetTypeRealFinish && logEnabled{
+				if !conn.isServer && pktType != packetTypeFakeFinish && pktType != packetTypeRealFinish && logEnabled {
 					log.Infof("[TRACE_LOG] %d %d %d", time.Now().UnixNano(), int64(len(data)), int64(padLen))
 				}
 				log.Debugf("[Send] %-10s, %-3d+%-3d bytes at %v", pktTypeMap[pktType], len(data), padLen, time.Now().Format("15:04:05.000"))
@@ -627,14 +619,14 @@ func (conn *randomwtConn) ReadFrom(r io.Reader) (written int64, err error) {
 	go func() {
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
-		for{
-			select{
-			case _, ok := <- closeChan:
+		for {
+			select {
+			case _, ok := <-closeChan:
 				if !ok {
 					log.Infof("[Routine] Ticker routine exits by closeChan.")
 					return
 				}
-			case <- ticker.C:
+			case <-ticker.C:
 				//log.Debugf("NRealSeg %v at %v", realNSeg, time.Now().Format("15:04:05.000000"))
 				if !conn.isServer && atomic.LoadUint32(&conn.state) != stateStop && atomic.LoadUint32(&realNSeg) < 2 {
 					// stateStartReady -> stateStop
@@ -658,13 +650,13 @@ func (conn *randomwtConn) ReadFrom(r io.Reader) (written int64, err error) {
 	defer isAliveTimer.Stop()
 	for {
 		select {
-		case conErr := <- errChan:
+		case conErr := <-errChan:
 			log.Infof("downstream copy loop terminated at %v. Reason: %v", time.Now().Format("15:04:05.000000"), conErr)
 			return written, conErr
-		case signal :=<- conn.canSendChan:
+		case signal := <-conn.canSendChan:
 			log.Debugf("------Enter the send loop------")
 			if !isAliveTimer.Stop() {
-				<- isAliveTimer.C
+				<-isAliveTimer.C
 			}
 			isAliveTimer.Reset(aliveCheckingTime)
 			if signal == signalTearDown {
@@ -673,7 +665,7 @@ func (conn *randomwtConn) ReadFrom(r io.Reader) (written int64, err error) {
 			}
 			var wLen int64
 			var wErr error
-			if !conn.isServer{
+			if !conn.isServer {
 				wLen, wErr = conn.clientTalkie(isFakeTurn, writeChan, r.(net.Conn))
 				isFakeTurn = (isFakeTurn + 1) % 2
 			} else {
@@ -683,7 +675,7 @@ func (conn *randomwtConn) ReadFrom(r io.Reader) (written int64, err error) {
 			if wErr != nil {
 				return written, wErr
 			}
-		case <- isAliveTimer.C:
+		case <-isAliveTimer.C:
 			// to avoid one party hanging over forever when the other side exits unexpectedly
 			// we try break the dead lock by actively sending out a realFinish packet affter waiting for at least `aliveCheckingTime`
 			writeChan <- PacketInfo{pktType: packetTypeRealFinish, data: []byte{}, padLen: maxPacketPaddingLength}
@@ -693,16 +685,16 @@ func (conn *randomwtConn) ReadFrom(r io.Reader) (written int64, err error) {
 	}
 }
 
-func (conn *randomwtConn) clientTalkie(isFakeTurn uint32, writeChan chan PacketInfo, r net.Conn) (written int64, err error){
+func (conn *randomwtConn) clientTalkie(isFakeTurn uint32, writeChan chan PacketInfo, r net.Conn) (written int64, err error) {
 	log.Debugf("isFakeTurn: %v", isFakeTurn)
 	var burstSize int
-	if atomic.LoadUint32(&conn.state) != stateStop && isFakeTurn % 2 == 1 {
+	if atomic.LoadUint32(&conn.state) != stateStop && isFakeTurn%2 == 1 {
 		// send a fake burst
 		shouldSendFake := utils.Bernoulli(conn.pFake)
 		if shouldSendFake == 1 {
 			burstSize = conn.sampleDummyBurst(conn.nClientFake, writeChan)
 			writeChan <- PacketInfo{pktType: packetTypeFakeFinish, data: []byte{}, padLen: maxPacketPaddingLength}
-			log.Debugf("[fake] send a fake burst of size %-2d at %v", burstSize + 1, time.Now().Format("15:04:05.000"))
+			log.Debugf("[fake] send a fake burst of size %-2d at %v", burstSize+1, time.Now().Format("15:04:05.000"))
 		} else {
 			// skip this round
 			log.Debugf("[Event] skip this fake sending round")
@@ -716,14 +708,14 @@ func (conn *randomwtConn) clientTalkie(isFakeTurn uint32, writeChan chan PacketI
 	}
 }
 
-func (conn *randomwtConn) serverTalkie(signal uint32, writeChan chan PacketInfo, r net.Conn) (written int64, err error){
+func (conn *randomwtConn) serverTalkie(signal uint32, writeChan chan PacketInfo, r net.Conn) (written int64, err error) {
 	log.Debugf("signal: %v", signalMap[signal])
 	var burstSize int
 	if signal == signalDummy {
 		// send a fake burst
 		burstSize = conn.sampleDummyBurst(conn.nServerFake, writeChan)
 		writeChan <- PacketInfo{pktType: packetTypeFakeFinish, data: []byte{}, padLen: maxPacketPaddingLength}
-		log.Debugf("[fake] send a fake burst of size %-2d at %v", burstSize + 1, time.Now().Format("15:04:05.000"))
+		log.Debugf("[fake] send a fake burst of size %-2d at %v", burstSize+1, time.Now().Format("15:04:05.000"))
 		return 0, nil
 	} else if signal == signalReal {
 		written, err = conn.padRealBurst(writeChan, r)
@@ -733,8 +725,7 @@ func (conn *randomwtConn) serverTalkie(signal uint32, writeChan chan PacketInfo,
 	return written, err
 }
 
-
-func (conn *randomwtConn) sampleDummyBurst (n int, writeChan chan PacketInfo) (burstSize int){
+func (conn *randomwtConn) sampleDummyBurst(n int, writeChan chan PacketInfo) (burstSize int) {
 	if atomic.LoadUint32(&conn.state) == stateStop {
 		return 0
 	}
@@ -746,7 +737,7 @@ func (conn *randomwtConn) sampleDummyBurst (n int, writeChan chan PacketInfo) (b
 	return burstSize
 }
 
-func (conn *randomwtConn) padRealBurst (writeChan chan PacketInfo, r io.Reader) (written int64, err error) {
+func (conn *randomwtConn) padRealBurst(writeChan chan PacketInfo, r io.Reader) (written int64, err error) {
 	var nFake int
 	var nReal int
 	var curState uint32
@@ -761,7 +752,7 @@ func (conn *randomwtConn) padRealBurst (writeChan chan PacketInfo, r io.Reader) 
 	// send a real burst
 	err = r.(net.Conn).SetReadDeadline(time.Now().Add(maxWaitingTime)) // timeout
 	if err != nil {
-		log.Errorf("setReadDeadline failed:", err)
+		log.Errorf("setReadDeadline failed: %v", err)
 		return 0, err
 	}
 	buf := make([]byte, 65535)
@@ -786,13 +777,13 @@ func (conn *randomwtConn) padRealBurst (writeChan chan PacketInfo, r io.Reader) 
 				writeChan <- PacketInfo{pktType: packetTypeSignalStart, data: []byte{}, padLen: maxPacketPaddingLength}
 			}
 			atomic.StoreUint32(&conn.state, nextState)
-			log.Debugf("[State] %s -> %s", stateMap[curState], stateMap[nextState])		
+			log.Debugf("[State] %s -> %s", stateMap[curState], stateMap[nextState])
 		}
-		
+
 		var receiveBuf bytes.Buffer
 		burstSize := 0
 		// has real data
-		receiveBuf.Write(buf[: rdLen])
+		receiveBuf.Write(buf[:rdLen])
 
 		for receiveBuf.Len() > 0 {
 			var payload [maxPacketPayloadLength]byte
@@ -801,12 +792,12 @@ func (conn *randomwtConn) padRealBurst (writeChan chan PacketInfo, r io.Reader) 
 			if rErr != nil {
 				return written, rErr
 			}
-			writeChan <- PacketInfo{pktType: packetTypePayload, data: payload[:rLen], padLen: uint16(maxPacketPaddingLength-rLen)}
+			writeChan <- PacketInfo{pktType: packetTypePayload, data: payload[:rLen], padLen: uint16(maxPacketPaddingLength - rLen)}
 			burstSize += 1
 		}
 		burstSize += conn.sampleDummyBurst(nReal, writeChan)
 		writeChan <- PacketInfo{pktType: packetTypeRealFinish, data: []byte{}, padLen: maxPacketPaddingLength}
-		log.Debugf("[real] send a real burst of size %-2d at %v", burstSize + 1, time.Now().Format("15:04:05.000"))
+		log.Debugf("[real] send a real burst of size %-2d at %v", burstSize+1, time.Now().Format("15:04:05.000"))
 	} else if netErr, ok := rdErr.(net.Error); ok && netErr.Timeout() {
 		// timeout err
 		var burstSize int
@@ -814,8 +805,8 @@ func (conn *randomwtConn) padRealBurst (writeChan chan PacketInfo, r io.Reader) 
 		// still need to use realfinish signal otherwise the server wound respond with a fake burst
 		// without trying to fetch data from its upstream
 		writeChan <- PacketInfo{pktType: packetTypeRealFinish, data: []byte{}, padLen: maxPacketPaddingLength}
-		log.Debugf("[timeout] send a fake burst of size %-2d at %v", burstSize + 1, time.Now().Format("15:04:05.000"))
-	} else{
+		log.Debugf("[timeout] send a fake burst of size %-2d at %v", burstSize+1, time.Now().Format("15:04:05.000"))
+	} else {
 		// some err
 		return 0, rdErr
 	}
@@ -848,8 +839,6 @@ func (conn *randomwtConn) closeAfterDelay(sf *randomwtServerFactory, startTime t
 	// passes.
 	_, _ = io.Copy(ioutil.Discard, conn.Conn)
 }
-
-
 
 var _ base.ClientFactory = (*randomwtClientFactory)(nil)
 var _ base.ServerFactory = (*randomwtServerFactory)(nil)

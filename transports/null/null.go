@@ -46,10 +46,10 @@ import (
 )
 
 const (
-	transportName      = "null"
-	maxCloseDelay      = 60
-	gRPCAddr           = "localhost:10086"
-	traceLogEnabled    = false
+	transportName   = "null"
+	maxCloseDelay   = 60
+	gRPCAddr        = "localhost:10086"
+	traceLogEnabled = false
 )
 
 type nullClientArgs struct {
@@ -106,8 +106,8 @@ func (cf *nullClientFactory) Dial(network, addr string, dialFn base.DialFunc, ar
 }
 
 type nullServerFactory struct {
-	transport base.Transport
-	args      *pt.Args
+	transport  base.Transport
+	args       *pt.Args
 	closeDelay int
 }
 
@@ -122,18 +122,17 @@ func (sf *nullServerFactory) Args() *pt.Args {
 func (sf *nullServerFactory) WrapConn(conn net.Conn) (net.Conn, error) {
 	logger := &traceLogger{gRPCServer: grpc.NewServer(), logOn: nil, logPath: nil}
 	// The server's initial state is intentionally set to stateStart at the very beginning to obfuscate the RTT between client and server
-	c := &nullConn{conn, true,  logger, nil}
+	c := &nullConn{conn, true, logger, nil}
 
 	return c, nil
 }
 
 type nullConn struct {
 	net.Conn
-	isServer  bool
-	logger *traceLogger
-	loggerChan           chan []int64
+	isServer   bool
+	logger     *traceLogger
+	loggerChan chan []int64
 }
-
 
 func newNullClientConn(conn net.Conn) (c *nullConn, err error) {
 
@@ -146,15 +145,15 @@ func newNullClientConn(conn net.Conn) (c *nullConn, err error) {
 
 	logPath := atomic.Value{}
 	logPath.Store("")
-	logOn  := atomic.Value{}
+	logOn := atomic.Value{}
 	logOn.Store(false)
 	server := grpc.NewServer()
 	logger := &traceLogger{gRPCServer: server, logOn: &logOn, logPath: &logPath}
 
-	pb.RegisterTraceLoggingServer(logger.gRPCServer, &traceLoggingServer{callBack:logger.UpdateLogInfo})
+	pb.RegisterTraceLoggingServer(logger.gRPCServer, &traceLoggingServer{callBack: logger.UpdateLogInfo})
 
 	// Allocate the client structure.
-	c = &nullConn{conn, false,logger, loggerChan}
+	c = &nullConn{conn, false, logger, loggerChan}
 
 	return
 }
@@ -167,7 +166,7 @@ func (conn *nullConn) Read(b []byte) (n int, err error) {
 	if !conn.isServer && traceLogEnabled && conn.logger.logOn.Load().(bool) {
 		conn.loggerChan <- []int64{time.Now().UnixNano(), -int64(rdLen), 0}
 	}
-	if !conn.isServer{
+	if !conn.isServer {
 		log.Infof("[TRACE_LOG] %d -%d -%d", time.Now().UnixNano(), rdLen, 0)
 	}
 	log.Debugf("[Rcv]  %-8s, %-6d+%d bytes at %v", pktTypeMap[packetTypePayload], -rdLen, 0, time.Now().Format("15:04:05.000"))
@@ -179,7 +178,6 @@ func (conn *nullConn) ReadFrom(r io.Reader) (written int64, err error) {
 	defer close(closeChan)
 
 	errChan := make(chan error, 5)
-
 
 	//client side launch trace logger routine
 	if traceLogEnabled && !conn.isServer {
@@ -206,15 +204,15 @@ func (conn *nullConn) ReadFrom(r io.Reader) (written int64, err error) {
 			log.Infof("[Routine] Client traceLogger turns on.")
 			for {
 				select {
-				case _, ok := <- closeChan:
+				case _, ok := <-closeChan:
 					if !ok {
 						conn.logger.gRPCServer.Stop()
 						log.Infof("[Routine] traceLogger exits by closeChan signal.")
 						return
 					}
-				case pktinfo, ok := <- conn.loggerChan:
+				case pktinfo, ok := <-conn.loggerChan:
 					if !ok {
-						log.Infof("[Routine] traceLogger exits: %v.")
+						log.Infof("[Routine] traceLogger exits.")
 						return
 					}
 					_ = conn.logger.LogTrace(pktinfo[0], pktinfo[1], pktinfo[2])
@@ -225,13 +223,13 @@ func (conn *nullConn) ReadFrom(r io.Reader) (written int64, err error) {
 
 	for {
 		select {
-		case conErr := <- errChan:
+		case conErr := <-errChan:
 			log.Infof("downstream copy loop terminated at %v. Reason: %v", time.Now().Format("15:04:05.000000"), conErr)
 			return written, conErr
 		default:
 			buf := make([]byte, 65535)
 			rdLen, err := r.Read(buf[:])
-			if err!= nil {
+			if err != nil {
 				log.Infof("Exit by read err:%v", err)
 				return written, err
 			}
@@ -244,7 +242,7 @@ func (conn *nullConn) ReadFrom(r io.Reader) (written int64, err error) {
 				if !conn.isServer && traceLogEnabled && conn.logger.logOn.Load().(bool) {
 					conn.loggerChan <- []int64{time.Now().UnixNano(), int64(rdLen), 0}
 				}
-				if !conn.isServer{
+				if !conn.isServer {
 					log.Infof("[TRACE_LOG] %d %d %d", time.Now().UnixNano(), rdLen, 0)
 				}
 				log.Debugf("[Send] %-8s, %-6d+%d bytes at %v", pktTypeMap[packetTypePayload], rdLen, 0, time.Now().Format("15:04:05.000"))
@@ -268,7 +266,7 @@ func (conn *nullConn) closeAfterDelay(sf *nullServerFactory, startTime time.Time
 	// I-it's not like I w-wanna handshake with you or anything.  B-b-baka!
 	defer conn.Conn.Close()
 
-	delay := time.Duration(sf.closeDelay)*time.Second
+	delay := time.Duration(sf.closeDelay) * time.Second
 	deadline := startTime.Add(delay)
 	if time.Now().After(deadline) {
 		return

@@ -1,0 +1,9 @@
+DataDirectory <WFDEF_DIR>/run-realworld/log-null-client
+Log notice stdout
+RunAsDaemon 0
+AvoidDiskWrites 1
+SOCKSPort 127.0.0.1:19150
+ControlPort 127.0.0.1:19151
+UseBridges 1
+Bridge null <BRIDGE_PUBLIC_IP>:34001 <BRIDGE_FINGERPRINT>
+ClientTransportPlugin null exec <WFDEF_DIR>/obfs4proxy/obfs4proxy

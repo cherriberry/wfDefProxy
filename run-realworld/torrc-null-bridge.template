@@ -1,0 +1,14 @@
+DataDirectory <WFDEF_DIR>/run-realworld/log-null-bridge
+Log notice stdout
+RunAsDaemon 0
+AvoidDiskWrites 1
+SOCKSPort 0
+AssumeReachable 1
+PublishServerDescriptor 0
+ExitPolicy reject *:*
+ORPort auto
+ExtORPort auto
+Nickname wfdefrealnull
+BridgeRelay 1
+ServerTransportListenAddr null 0.0.0.0:34001
+ServerTransportPlugin null exec <WFDEF_DIR>/obfs4proxy/obfs4proxy

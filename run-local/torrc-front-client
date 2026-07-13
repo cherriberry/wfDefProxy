@@ -1,9 +1,9 @@
-DataDirectory /data/fuyuhan/WFDefProxy/wfdef/run-local/log-front-client
+DataDirectory /home/fuyuhan/WFDefProxy/wfdef/run-local/log-front-client
 Log notice stdout
 RunAsDaemon 0
 AvoidDiskWrites 1
 SOCKSPort 127.0.0.1:19050
 ControlPort 127.0.0.1:19051
 UseBridges 1
-Bridge front 127.0.0.1:34000 8EFAC8B8EA7BB5979B7EA626BB48B83D1178516F cert=ldWG+xuOy0vC3rimRSPa3g0exGZD6IHF8K3wlp5UFE3DVmlKbdsG4tRWDgVeNI29l9HOaw w-min=1.0 w-max=13.0 n-server=3000 n-client=3000
-ClientTransportPlugin front exec /data/fuyuhan/WFDefProxy/wfdef/obfs4proxy/obfs4proxy
+Bridge front 127.0.0.1:34000 A5CEBF716F7F955979BB699C21FB4844A7D79A52 cert=mXZg3xBFsfF+yuEO7tV+GeSnDDU0erTsbgw5TTEZk3qXHX4y8nMCvnqi9Qc76xaUTiCnXA w-min=1.0 w-max=13.0 n-server=3000 n-client=3000
+ClientTransportPlugin front exec /home/fuyuhan/WFDefProxy/wfdef/obfs4proxy/obfs4proxy

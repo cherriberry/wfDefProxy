@@ -1,0 +1,15 @@
+DataDirectory <WFDEF_DIR>/run-realworld/log-front-bridge
+Log notice stdout
+RunAsDaemon 0
+AvoidDiskWrites 1
+SOCKSPort 0
+AssumeReachable 1
+PublishServerDescriptor 0
+ExitPolicy reject *:*
+ORPort auto
+ExtORPort auto
+Nickname wfdefrealfront
+BridgeRelay 1
+ServerTransportListenAddr front 0.0.0.0:34000
+ServerTransportPlugin front exec <WFDEF_DIR>/obfs4proxy/obfs4proxy
+ServerTransportOptions front w-min=1 w-max=13 n-client=3000 n-server=3000

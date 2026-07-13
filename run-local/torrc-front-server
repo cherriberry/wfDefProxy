@@ -1,4 +1,4 @@
-DataDirectory /data/fuyuhan/WFDefProxy/wfdef/run-local/log-front-server
+DataDirectory /home/fuyuhan/WFDefProxy/wfdef/run-local/log-front-server
 Log notice stdout
 RunAsDaemon 0
 AvoidDiskWrites 1
@@ -11,5 +11,5 @@ ExtORPort auto
 Nickname wfdeflocal
 BridgeRelay 1
 ServerTransportListenAddr front 127.0.0.1:34000
-ServerTransportPlugin front exec /data/fuyuhan/WFDefProxy/wfdef/obfs4proxy/obfs4proxy
+ServerTransportPlugin front exec /home/fuyuhan/WFDefProxy/wfdef/obfs4proxy/obfs4proxy
 ServerTransportOptions front w-min=1 w-max=13 n-client=3000 n-server=3000

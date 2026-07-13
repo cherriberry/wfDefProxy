@@ -1,0 +1,9 @@
+DataDirectory <WFDEF_DIR>/run-realworld/log-front-client
+Log notice stdout
+RunAsDaemon 0
+AvoidDiskWrites 1
+SOCKSPort 127.0.0.1:19050
+ControlPort 127.0.0.1:19051
+UseBridges 1
+Bridge front <BRIDGE_PUBLIC_IP>:34000 <BRIDGE_FINGERPRINT> <FRONT_CERT_AND_ARGS>
+ClientTransportPlugin front exec <WFDEF_DIR>/obfs4proxy/obfs4proxy

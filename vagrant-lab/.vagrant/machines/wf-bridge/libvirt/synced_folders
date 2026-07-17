@@ -1,1 +1,0 @@
-{"rsync":{"/wfdef":{"type":"rsync","rsync__exclude":[".git/","captures/","vagrant-lab/.vagrant/"],"guestpath":"/wfdef","hostpath":"/home/fuyuhan/WFDefProxy/wfdef","disabled":false,"__vagrantfile":true,"exclude":[".git/","captures/","vagrant-lab/.vagrant/"],"owner":"vagrant","group":"vagrant"}}}

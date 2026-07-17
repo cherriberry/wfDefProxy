@@ -1,9 +1,52 @@
-.idea
-.go-cache
+# Editor and local tooling
+.idea/
+.go-cache/
+.local/
+.DS_Store
+
+# Build outputs
 /wfdef-bench
-run-harness/
-tools/__pycache__/
 obfs4proxy/obfs4proxy
-run-local/log-*
-transports/wfgan/grpc/py/*.log
-transports/wfgan/grpc/py/__pycache__
+
+# Harness/runtime output
+run-harness/
+run-local/log-*/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Vagrant local state and VM images
+.vagrant/
+.vagrant.d/
+*.box
+*.iso
+*.img
+*.qcow2
+*.qcow2.*
+*.raw
+*.vdi
+*.vmdk
+
+# Runtime logs and experiment captures
+*.log
+*.stdout
+*.stderr
+*.pcap
+*.pcapng
+*.pid
+*.sock
+vagrant-lab/url_lists/
+
+# Tor runtime caches and generated state
+**/cached-*
+**/diff-cache/
+**/pt_state/
+**/state
+**/lock
+**/keys/

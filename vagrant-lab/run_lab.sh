@@ -41,6 +41,22 @@ run_vagrant() {
   vagrant "$@"
 }
 
+run_vagrant_retry() {
+  local attempts="$1"
+  shift
+  local attempt=1
+  while [ "$attempt" -le "$attempts" ]; do
+    if run_vagrant "$@"; then
+      return 0
+    fi
+    if [ "$attempt" -eq "$attempts" ]; then
+      return 1
+    fi
+    sleep 10
+    attempt=$((attempt + 1))
+  done
+}
+
 ensure_vm_running() {
   local vm="$1"
   milestone "START" "Ensuring ${vm} VM is running."
@@ -133,7 +149,7 @@ echo "run_dir=${run_dir}" | tee "${run_dir}/run.log"
 date -u +"started_at=%Y-%m-%dT%H:%M:%SZ" | tee -a "${run_dir}/run.log"
 milestone "START" "Experiment run started."
 
-run_plain_tor_baseline | tee -a "${run_dir}/run.log"
+run_plain_tor_baseline 2>&1 | tee -a "${run_dir}/run.log" || milestone "WARN" "Step 1 host Tor baseline failed; continuing with VM null/front measurement."
 
 milestone "START" "Starting wf-bridge VM with libvirt."
 run_vagrant up --provider=libvirt wf-bridge 2>&1 | tee "${run_dir}/vagrant_up_bridge.log"
@@ -141,6 +157,16 @@ milestone "DONE" "wf-bridge VM is up."
 milestone "START" "Starting wf-client VM with libvirt."
 run_vagrant up --provider=libvirt wf-client 2>&1 | tee "${run_dir}/vagrant_up_client.log"
 milestone "DONE" "wf-client VM is up."
+
+milestone "START" "Syncing updated lab scripts into VMs."
+run_vagrant rsync wf-bridge 2>&1 | tee "${run_dir}/vagrant_rsync_bridge.log"
+run_vagrant rsync wf-client 2>&1 | tee "${run_dir}/vagrant_rsync_client.log"
+milestone "DONE" "Updated lab scripts synced into VMs."
+
+milestone "START" "Provisioning VM dependencies including tcpdump."
+run_vagrant_retry 2 provision wf-bridge 2>&1 | tee "${run_dir}/vagrant_provision_bridge.log"
+run_vagrant_retry 2 provision wf-client 2>&1 | tee "${run_dir}/vagrant_provision_client.log"
+milestone "DONE" "VM dependencies provisioned."
 
 run_transport null step2_wfdefproxy_null_vm 2>&1 | tee "${run_dir}/step2.log"
 milestone "DONE" "Step 2 null transport experiment finished."

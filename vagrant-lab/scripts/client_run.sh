@@ -72,7 +72,7 @@ else
   "$tor_bin" -f "$torrc"
 fi
 
-for _ in $(seq 1 240); do
+for _ in $(seq 1 "${TOR_BOOTSTRAP_WAIT:-600}"); do
   if grep -q "Bootstrapped 100% (done): Done" "${data_dir}/tor.log" 2>/dev/null; then
     break
   fi
@@ -99,8 +99,44 @@ done
 
 nstat -az > "${result_dir}/nstat_before_google.txt" 2> "${result_dir}/nstat_before_google.stderr" || true
 
+pcap_path="${result_dir}/client_to_bridge_google.pcap"
+tcpdump_pid=""
+tcpdump_status="not_started"
+if command -v tcpdump >/dev/null 2>&1; then
+  tcpdump -i any -U -w "$pcap_path" "host ${bridge_ip} and port ${bridge_port}" \
+    > "${result_dir}/tcpdump.stdout" \
+    2> "${result_dir}/tcpdump.stderr" &
+  tcpdump_pid="$!"
+  tcpdump_status="started"
+  sleep 2
+  if ! kill -0 "$tcpdump_pid" 2>/dev/null; then
+    wait "$tcpdump_pid" 2>/dev/null || true
+    tcpdump_pid=""
+    tcpdump_status="exited_early"
+  fi
+else
+  printf '%s\n' "tcpdump not found" > "${result_dir}/tcpdump.stderr"
+  tcpdump_status="missing"
+fi
+
+stop_tcpdump() {
+  if [ -n "$tcpdump_pid" ] && kill -0 "$tcpdump_pid" 2>/dev/null; then
+    kill -INT "$tcpdump_pid" 2>/dev/null || true
+    wait "$tcpdump_pid" 2>/dev/null || true
+  fi
+}
+trap stop_tcpdump EXIT
+
 google_ok=0
+google_attempts=0
+google_start_ns=""
+google_end_ns=""
+google_start_epoch_s=""
+google_end_epoch_s=""
 for attempt in 1 2 3; do
+  google_attempts="$attempt"
+  google_start_ns="$(date +%s%N)"
+  google_start_epoch_s="$(date +%s.%N)"
   if curl --socks5-hostname "127.0.0.1:${socks_port}" \
       --connect-timeout 45 --max-time 180 \
       -L --compressed \
@@ -112,13 +148,40 @@ for attempt in 1 2 3; do
       https://www.google.com/ \
       > "${result_dir}/curl_metrics.txt" \
       2> "${result_dir}/curl.stderr"; then
+    google_end_ns="$(date +%s%N)"
+    google_end_epoch_s="$(date +%s.%N)"
     google_ok=1
     break
   fi
+  google_end_ns="$(date +%s%N)"
+  google_end_epoch_s="$(date +%s.%N)"
   sleep 5
 done
 
+sleep 2
+stop_tcpdump
+trap - EXIT
+
 nstat -az > "${result_dir}/nstat_after_google.txt" 2> "${result_dir}/nstat_after_google.stderr" || true
+pcap_bytes=0
+if [ -f "$pcap_path" ]; then
+  pcap_bytes="$(wc -c < "$pcap_path" | tr -d ' ')"
+fi
+cat > "${result_dir}/run_state.txt" <<EOF_STATE
+google_ok=${google_ok}
+google_attempts=${google_attempts}
+google_start_ns=${google_start_ns}
+google_end_ns=${google_end_ns}
+google_start_epoch_s=${google_start_epoch_s}
+google_end_epoch_s=${google_end_epoch_s}
+tcpdump_status=${tcpdump_status}
+pcap_path=${pcap_path}
+pcap_bytes=${pcap_bytes}
+bridge_ip=${bridge_ip}
+bridge_port=${bridge_port}
+socks_port=${socks_port}
+control_port=${control_port}
+EOF_STATE
 cp "${data_dir}/tor.log" "${result_dir}/tor_client.log"
 if [ -f "${data_dir}/pt_state/obfs4proxy.log" ]; then
   mkdir -p "${result_dir}/pt_state"

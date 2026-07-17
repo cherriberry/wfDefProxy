@@ -64,7 +64,7 @@ else
   "$tor_bin" -f "$torrc"
 fi
 
-for _ in $(seq 1 180); do
+for _ in $(seq 1 "${TOR_BOOTSTRAP_WAIT:-600}"); do
   if grep -q "Bootstrapped 100% (done): Done" "${data_dir}/tor.log" 2>/dev/null &&
      [ -f "${data_dir}/fingerprint" ]; then
     if [ "$transport" = "null" ]; then

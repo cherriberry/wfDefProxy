@@ -183,6 +183,14 @@ def valid_attempt_rows(attempt_rows):
     return [row for row in attempt_rows if row.get('failure_scope') != 'non_site']
 
 
+def failed_url_keys(attempt_rows):
+    failed = set()
+    for row in valid_attempt_rows(attempt_rows):
+        if row.get('success') != '1':
+            failed.add((row.get('source_order', ''), row.get('url', '')))
+    return failed
+
+
 def aggregate_rows(input_rows, attempt_rows, visits_per_url):
     by_key = {(row['source_order'], row['url']): [] for row in input_rows}
     for row in valid_attempt_rows(attempt_rows):
@@ -499,6 +507,11 @@ def main():
     parser.add_argument('--post-load-wait', type=float, default=5.0)
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--system-retries', type=int, default=2)
+    parser.add_argument(
+        '--skip-after-site-failure',
+        action='store_true',
+        help='Skip later passes for URLs that already have a valid site failure and cannot become 5/5.',
+    )
     parser.add_argument('--min-html-bytes', type=int, default=512)
     parser.add_argument('--min-body-bytes', type=int, default=64)
     parser.add_argument('--bootstrap-timeout', type=int, default=600)
@@ -518,6 +531,7 @@ def main():
     manifest = args.result_dir / 'manifest.jsonl'
     attempt_rows = load_attempt_csv(attempt_csv) if args.resume else []
     completed_keys = {row_attempt_key(row) for row in valid_attempt_rows(attempt_rows)}
+    failed_keys = failed_url_keys(attempt_rows) if args.skip_after_site_failure else set()
     if attempt_rows:
         print(f'resume_loaded_attempt_rows={len(attempt_rows)} valid_attempt_rows={len(valid_attempt_rows(attempt_rows))}', flush=True)
 
@@ -540,15 +554,19 @@ def main():
             remaining_rows = [
                 row for row in input_rows
                 if attempt_key(row, pass_no) not in completed_keys
+                and (row['source_order'], row['url']) not in failed_keys
             ]
             if not remaining_rows:
                 print(f'pass={pass_no}/{args.visits_per_url} resume_skip=complete', flush=True)
                 continue
+            stop_requested = False
             driver = None
             try:
                 driver = start_browser_with_retries(args, pass_dir, f'pass_{pass_no:02d}_initial')
                 for row_index, row in enumerate(input_rows, start=1):
                     if attempt_key(row, pass_no) in completed_keys:
+                        continue
+                    if (row['source_order'], row['url']) in failed_keys:
                         continue
                     visit_dir = args.result_dir / 'visits' / safe_slug(row['source_order'], row['site_domain']) / f'pass_{pass_no:02d}'
                     system_retry = 0
@@ -569,6 +587,8 @@ def main():
                     attempt_rows.append(result)
                     if result.get('failure_scope') != 'non_site':
                         completed_keys.add(attempt_key(row, pass_no))
+                    if args.skip_after_site_failure and result.get('failure_scope') != 'non_site' and result.get('success') != '1':
+                        failed_keys.add((row['source_order'], row['url']))
                     with manifest.open('a', encoding='utf-8') as fh:
                         fh.write(json.dumps(result, sort_keys=True, ensure_ascii=False) + '\n')
                     per_url_rows = aggregate_rows(input_rows, attempt_rows, args.visits_per_url)
@@ -586,6 +606,14 @@ def main():
                         f'full_success_urls={full_success} title={result.get("title", "")[:100]!r} url={row["url"]}',
                         flush=True,
                     )
+                    if args.early_stop_full_success > 0 and full_success >= args.early_stop_full_success:
+                        print(
+                            f'early_stop=full_success target={args.early_stop_full_success} '
+                            f'full_success_urls={full_success} during_pass={pass_no}/{args.visits_per_url}',
+                            flush=True,
+                        )
+                        stop_requested = True
+                        break
                     if 'restart_browser_after_timeout' in result.get('browser_error', ''):
                         stop_driver(driver)
                         run_quiet(['pkill', '-f', str(pass_dir / 'profile.default')])
@@ -594,6 +622,8 @@ def main():
                         stop_driver(driver)
                         run_quiet(['pkill', '-f', str(pass_dir / 'profile.default')])
                         driver = start_browser_with_retries(args, pass_dir, f'pass_{pass_no:02d}_after_non_site')
+                if stop_requested:
+                    break
             except Exception as exc:
                 (pass_dir / 'browser_start_error.txt').write_text(str(exc) + '\n', encoding='utf-8')
                 print(f'pass={pass_no}/{args.visits_per_url} browser_start_failed error={str(exc)[:300]!r}', flush=True)
